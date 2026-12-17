@@ -1,7 +1,9 @@
+import mongoose from "mongoose";
 import userModel from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { registerSchema, loginSchema } from "../validators/auth.validator.js";
+import { createDefaultData } from "../services/defaultData.service.js";
 
 const cookieOptions = {
   httpOnly: true,
@@ -32,11 +34,30 @@ export const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await userModel.create({
-      name,
-      email,
-      password: hashedPassword,
-    });
+    const session = await mongoose.startSession();
+
+    let user;
+
+    try {
+      await session.withTransaction(async () => {
+        const users = await userModel.create(
+          [
+            {
+              name,
+              email,
+              password: hashedPassword,
+            },
+          ],
+          { session },
+        );
+
+        user = users[0];
+
+        await createDefaultData(user._id, session);
+      });
+    } finally {
+      await session.endSession();
+    }
 
     return res.status(201).json({
       message: "Registration successful",

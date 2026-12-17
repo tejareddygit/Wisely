@@ -41,3 +41,23 @@ Established the initial architecture and implementation roadmap. No application 
 ### Pending Verification
 
 Validate the architecture and accounting logic through implementation and API testing.
+
+## Activity 2 — Authentication Security Review
+
+**Task:** Review the authentication implementation for security vulnerabilities and validation issues.
+
+**How Code0 helped:** Code0 reviewed the authentication implementation and identified JWT replay after logout, inconsistent password validation, missing email length limits, missing Origin validation and insufficient JWT secret validation.
+
+**Actions taken:**
+
+- Reduced JWT and cookie expiry to one hour.
+- Added consistent password byte-length validation.
+- Added email length validation.
+- Added JWT secret validation during startup.
+- Implemented Origin validation for state-changing requests.
+
+**Independent verification:** Manually tested registration, login, logout, duplicate emails, invalid credentials, password hashing, input validation, protected routes, cookie behaviour, Origin validation and JWT secret configuration using Postman, MongoDB Atlas and the backend terminal.
+
+**Outcome:** Authentication and security validation tests passed in the local development environment.
+
+**Known limitations:** Previously issued JWTs remain valid until expiry. Production cookie behaviour and browser-based CSRF protection require deployment testing.
