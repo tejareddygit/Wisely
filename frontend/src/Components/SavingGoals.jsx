@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import api from "../api/axios";
-import { formatCurrency, toPaise } from "../Utils/currency";
+import { formatCurrency, toPaise, safeSum } from "../Utils/currency";
 
 const SavingsGoals = ({ type }) => {
   const isEmergency = type === "emergency";
@@ -70,15 +70,21 @@ const SavingsGoals = ({ type }) => {
     (account) => account.type !== "savings",
   );
 
-  const totalSaved = filteredGoals.reduce(
-    (sum, goal) => sum + goal.savedAmount,
-    0,
-  );
+  let totalSaved = null;
+  let totalTarget = null;
+  let balanceError = "";
 
-  const totalTarget = filteredGoals.reduce(
-    (sum, goal) => sum + goal.targetAmount,
-    0,
-  );
+  try {
+    totalSaved = safeSum(filteredGoals.map((goal) => goal.savedAmount));
+  } catch (error) {
+    balanceError = error.message;
+  }
+
+  try {
+    totalTarget = safeSum(filteredGoals.map((goal) => goal.targetAmount));
+  } catch (error) {
+    balanceError = error.message;
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -272,7 +278,11 @@ const SavingsGoals = ({ type }) => {
             className="text-2xl font-bold
             text-emerald-600 mt-2"
           >
-            {formatCurrency(totalSaved)}
+            {loading
+              ? "Loading..."
+              : totalSaved === null
+                ? "Unavailable"
+                : formatCurrency(totalSaved)}
           </h2>
         </div>
 
@@ -280,7 +290,11 @@ const SavingsGoals = ({ type }) => {
           <p className="text-sm text-slate-500">Total Target</p>
 
           <h2 className="text-2xl font-bold mt-2">
-            {formatCurrency(totalTarget)}
+            {loading
+              ? "Loading..."
+              : totalTarget === null
+                ? "Unavailable"
+                : formatCurrency(totalTarget)}
           </h2>
         </div>
 
@@ -294,6 +308,12 @@ const SavingsGoals = ({ type }) => {
           </h2>
         </div>
       </div>
+
+      {balanceError && (
+        <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">
+          {balanceError}. Individual goals remain available below.
+        </p>
+      )}
 
       {/* Emergency fund information */}
 

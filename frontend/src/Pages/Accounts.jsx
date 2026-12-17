@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import api from "../api/axios";
-import { formatCurrency, toPaise } from "../Utils/currency";
+import { formatCurrency, toPaise, safeSum } from "../Utils/currency";
 
 const accountIcons = {
   cash: Wallet,
@@ -73,10 +73,14 @@ const Accounts = () => {
     fetchData();
   }, []);
 
-  const totalBalance = accounts.reduce(
-    (sum, account) => sum + account.balance,
-    0,
-  );
+  let totalBalance = null;
+  let balanceError = "";
+
+  try {
+    totalBalance = safeSum(accounts.map((account) => account.balance));
+  } catch (error) {
+    balanceError = error.message;
+  }
 
   const handleAccountChange = (e) => {
     const { name, value } = e.target;
@@ -267,12 +271,20 @@ const Accounts = () => {
             <p className="text-emerald-300 text-sm">Total Account Balance</p>
 
             <h2 className="text-4xl font-bold mt-3">
-              {formatCurrency(totalBalance)}
+              {totalBalance === null
+                ? "Unavailable"
+                : formatCurrency(totalBalance)}
             </h2>
 
             <p className="text-emerald-300 text-sm mt-3">
               Across {accounts.length} accounts
             </p>
+
+            {balanceError && (
+              <p role="alert" className="text-amber-300 text-sm mt-3">
+                {balanceError}. Individual account balances are shown below.
+              </p>
+            )}
           </div>
 
           {/* Account cards */}

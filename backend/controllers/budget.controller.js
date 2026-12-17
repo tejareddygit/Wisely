@@ -3,6 +3,21 @@ import transactionModel from "../models/transaction.model.js";
 import goalModel from "../models/goal.model.js";
 import { budgetSchema } from "../validators/budget.validator.js";
 
+// Prevent unsafe monetary calculations
+const safeAdd = (current, amount) => {
+  const result = current + amount;
+
+  if (
+    !Number.isSafeInteger(current) ||
+    !Number.isSafeInteger(amount) ||
+    !Number.isSafeInteger(result)
+  ) {
+    throw new Error("Monetary calculation exceeds safe integer range");
+  }
+
+  return result;
+};
+
 export const saveBudget = async (req, res) => {
   try {
     const result = budgetSchema.safeParse(req.body);
@@ -69,18 +84,28 @@ export const getBudget = async (req, res) => {
       });
     }
 
-    const [year, monthNumber] = month.split("-").map(Number);
-
     const startDate = new Date(`${month}-01T00:00:00+05:30`);
 
-    const endDate = new Date(Date.UTC(year, monthNumber, 1) - 330 * 60 * 1000);
+    const endDate = new Date(startDate);
+
+    endDate.setUTCMonth(endDate.getUTCMonth() + 1);
+
+    // Calculate the next month's boundary in IST
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const nextMonth =
+      monthNumber === 12
+        ? `${String(year + 1).padStart(4, "0")}-01`
+        : `${String(year).padStart(4, "0")}-${String(monthNumber + 1).padStart(2, "0")}`;
+
+    const nextMonthStart = new Date(`${nextMonth}-01T00:00:00+05:30`);
 
     const transactions = await transactionModel
       .find({
         user: userId,
         date: {
           $gte: startDate,
-          $lt: endDate,
+          $lt: nextMonthStart,
         },
       })
       .lean();
@@ -103,42 +128,60 @@ export const getBudget = async (req, res) => {
       dream: 0,
       emergency: 0,
       investment: null,
+      dreamSpending: 0,
     };
 
     for (const t of transactions) {
+      // Calculate actual expenses
       if (t.type === "expense") {
         if (t.classification === "need" || t.classification === "want") {
-          actual[t.classification] += t.amount;
+          actual[t.classification] = safeAdd(
+            actual[t.classification],
+            t.amount,
+          );
+        }
+
+        // Track dream purchases separately
+        if (t.classification === "dream") {
+          actual.dreamSpending = safeAdd(actual.dreamSpending, t.amount);
         }
       }
 
+      // Calculate net savings contributions
       if (t.type === "transfer") {
         const from = goalAccounts.get(t.account.toString());
 
         const to = goalAccounts.get(t.toAccount.toString());
 
+        // Withdrawal from a savings goal
         if (from) {
-          actual[from] -= t.amount;
+          actual[from] = safeAdd(actual[from], -t.amount);
         }
 
+        // Contribution to a savings goal
         if (to) {
-          actual[to] += t.amount;
+          actual[to] = safeAdd(actual[to], t.amount);
         }
       }
     }
 
-    const allocated =
-      budget.need +
-      budget.want +
-      budget.dream +
-      budget.emergency +
-      budget.investment;
+    const allocated = [
+      budget.need,
+      budget.want,
+      budget.dream,
+      budget.emergency,
+      budget.investment,
+    ].reduce((total, amount) => {
+      return safeAdd(total, amount);
+    }, 0);
+
+    const unallocated = safeAdd(budget.plannedIncome, -allocated);
 
     return res.status(200).json({
       budget,
       actual,
       allocated,
-      unallocated: budget.plannedIncome - allocated,
+      unallocated,
     });
   } catch (error) {
     console.error(error.message);

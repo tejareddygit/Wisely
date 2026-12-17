@@ -29,7 +29,7 @@ import {
 import api from "../api/axios";
 import { useAuth } from "../Hooks/useAuth";
 import { useTheme } from "../Hooks/useTheme";
-import { formatCurrency } from "../Utils/currency";
+import { formatCurrency, safeSum, safeAdd } from "../Utils/currency";
 import SummaryCard from "../Components/SummaryCard";
 
 const Dashboard = () => {
@@ -119,9 +119,22 @@ const Dashboard = () => {
     color: isDark ? "#ffffff" : "#0f172a",
   };
 
-  const allocatedSavings = (data?.accounts || [])
-    .filter((account) => account.type === "savings")
-    .reduce((sum, account) => sum + account.balance, 0);
+  let allocatedSavings = null;
+  let unallocatedBalance = null;
+  let balanceError = "";
+
+  if (summary) {
+    try {
+      allocatedSavings = safeSum(
+        (data.accounts || [])
+          .filter((account) => account.type === "savings")
+          .map((account) => account.balance),
+      );
+      unallocatedBalance = safeAdd(summary.totalBalance, -allocatedSavings);
+    } catch (error) {
+      balanceError = error.message;
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -194,7 +207,7 @@ const Dashboard = () => {
                 amount={formatCurrency(summary.totalBalance)}
                 icon={<Wallet size={22} />}
                 color="bg-emerald-100 text-emerald-700"
-                subtitle="Across all accounts"
+                subtitle="Current balance across all accounts"
               />
 
               <SummaryCard
@@ -214,14 +227,14 @@ const Dashboard = () => {
               />
 
               <SummaryCard
-                title="Monthly Savings"
+                title="Monthly Surplus"
                 amount={formatCurrency(summary.savings)}
                 icon={<PiggyBank size={22} />}
                 color="bg-violet-100 text-violet-700"
                 subtitle={
                   summary.savingsRate === null
                     ? "No recorded income"
-                    : `${summary.savingsRate}% savings rate`
+                    : `${summary.savingsRate}% surplus rate`
                 }
               />
             </div>
@@ -241,11 +254,13 @@ const Dashboard = () => {
                   className="text-xl font-bold mt-2
                                 text-violet-600 dark:text-violet-400"
                 >
-                  {formatCurrency(allocatedSavings)}
+                  {allocatedSavings === null
+                    ? "Unavailable"
+                    : formatCurrency(allocatedSavings)}
                 </h2>
 
                 <p className="text-xs text-slate-500 mt-2">
-                  Dream goals and emergency funds
+                  Current balance in dream goals and emergency funds
                 </p>
               </div>
 
@@ -261,14 +276,25 @@ const Dashboard = () => {
                   className="text-xl font-bold mt-2
                                 text-emerald-600 dark:text-emerald-400"
                 >
-                  {formatCurrency(summary.totalBalance - allocatedSavings)}
+                  {unallocatedBalance === null
+                    ? "Unavailable"
+                    : formatCurrency(unallocatedBalance)}
                 </h2>
 
                 <p className="text-xs text-slate-500 mt-2">
-                  Balance outside savings goals
+                  Current balance outside savings goals
                 </p>
               </div>
             </div>
+
+            {balanceError && (
+              <p
+                role="alert"
+                className="text-sm text-amber-700 dark:text-amber-300"
+              >
+                {balanceError}. Some balance totals are unavailable.
+              </p>
+            )}
 
             {/* Charts */}
 

@@ -2,6 +2,7 @@ import transactionModel from "../models/transaction.model.js";
 import accountModel from "../models/account.model.js";
 import categoryModel from "../models/category.model.js";
 import { transactionSchema } from "../validators/transaction.validator.js";
+import { validateSavingsBalance } from "../services/transactionsBalance.service.js";
 import mongoose from "mongoose";
 
 const validateReferences = async (data, userId) => {
@@ -12,6 +13,11 @@ const validateReferences = async (data, userId) => {
 
   if (!account) {
     return "Account not found";
+  }
+
+  // Savings goal accounts only support transfers
+  if (account.type === "savings" && data.type !== "transfer") {
+    return "Savings goal accounts only support transfers";
   }
 
   if (data.type === "transfer") {
@@ -57,6 +63,15 @@ export const createTransaction = async (req, res) => {
       return res.status(400).json({ message: error });
     }
 
+    // Validate proposed savings balances
+    const balanceError = await validateSavingsBalance(userId, data);
+
+    if (balanceError) {
+      return res.status(400).json({
+        message: balanceError,
+      });
+    }
+
     const transaction = await transactionModel.create({
       ...data,
       user: userId,
@@ -68,6 +83,7 @@ export const createTransaction = async (req, res) => {
     });
   } catch (error) {
     console.error(error.message);
+
     return res.status(500).json({
       message: "Something went wrong",
     });
@@ -88,6 +104,7 @@ export const getTransactions = async (req, res) => {
     return res.status(200).json({ transactions });
   } catch (error) {
     console.error(error.message);
+
     return res.status(500).json({
       message: "Something went wrong",
     });
@@ -97,6 +114,7 @@ export const getTransactions = async (req, res) => {
 export const updateTransaction = async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user._id;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -106,7 +124,7 @@ export const updateTransaction = async (req, res) => {
 
     const transaction = await transactionModel.findOne({
       _id: id,
-      user: req.user._id,
+      user: userId,
     });
 
     if (!transaction) {
@@ -125,10 +143,23 @@ export const updateTransaction = async (req, res) => {
 
     const data = result.data;
 
-    const error = await validateReferences(data, req.user._id);
+    const error = await validateReferences(data, userId);
 
     if (error) {
       return res.status(400).json({ message: error });
+    }
+
+    // Reverse old transaction and simulate updated transaction
+    const balanceError = await validateSavingsBalance(
+      userId,
+      data,
+      transaction,
+    );
+
+    if (balanceError) {
+      return res.status(400).json({
+        message: balanceError,
+      });
     }
 
     transaction.type = data.type;
@@ -148,6 +179,7 @@ export const updateTransaction = async (req, res) => {
     });
   } catch (error) {
     console.error(error.message);
+
     return res.status(500).json({
       message: "Something went wrong",
     });
@@ -157,6 +189,7 @@ export const updateTransaction = async (req, res) => {
 export const deleteTransaction = async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user._id;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -164,9 +197,9 @@ export const deleteTransaction = async (req, res) => {
       });
     }
 
-    const transaction = await transactionModel.findOneAndDelete({
+    const transaction = await transactionModel.findOne({
       _id: id,
-      user: req.user._id,
+      user: userId,
     });
 
     if (!transaction) {
@@ -175,11 +208,27 @@ export const deleteTransaction = async (req, res) => {
       });
     }
 
+    // Simulate removing the existing transaction
+    const balanceError = await validateSavingsBalance(
+      userId,
+      null,
+      transaction,
+    );
+
+    if (balanceError) {
+      return res.status(400).json({
+        message: balanceError,
+      });
+    }
+
+    await transaction.deleteOne();
+
     return res.status(200).json({
       message: "Transaction deleted",
     });
   } catch (error) {
     console.error(error.message);
+
     return res.status(500).json({
       message: "Something went wrong",
     });

@@ -91,6 +91,10 @@ const NewTransaction = () => {
     fetchData();
   }, []);
 
+  const selectableAccounts = accounts.filter(
+    (account) => form.type === "transfer" || account.type !== "savings",
+  );
+
   const filteredCategories = categories.filter(
     (category) => category.type === form.type,
   );
@@ -111,15 +115,21 @@ const NewTransaction = () => {
     setForm((previous) => ({
       ...previous,
       [name]: value,
+      ...(name === "account" && value === previous.toAccount
+        ? { toAccount: "" }
+        : {}),
     }));
   };
 
   const handleType = (type) => {
+    if (type === form.type) return;
+
     setConfirmed(false);
 
     setForm((previous) => ({
       ...previous,
       type,
+      account: "",
       category: "",
       classification: "",
       toAccount: "",
@@ -161,6 +171,12 @@ const NewTransaction = () => {
     setSaving(true);
 
     try {
+      if (!selectableAccounts.some((account) => account._id === form.account)) {
+        throw new Error(
+          "Please select a valid account for this transaction type",
+        );
+      }
+
       const amount = toPaise(form.amount);
 
       if (amount <= 0) {
@@ -356,12 +372,18 @@ const NewTransaction = () => {
           >
             <option value="">Select account</option>
 
-            {accounts.map((account) => (
+            {selectableAccounts.map((account) => (
               <option key={account._id} value={account._id}>
-                {account.name} -{formatCurrency(account.balance)}
+                {account.name} - {formatCurrency(account.balance)}
               </option>
             ))}
           </select>
+          {form.type !== "transfer" && (
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+              Savings goal accounts only support transfers. Withdraw funds to a
+              regular account before recording an expense.
+            </p>
+          )}
           <Link
             to="/accounts"
             className="text-sm text-emerald-600 mt-2 inline-block"

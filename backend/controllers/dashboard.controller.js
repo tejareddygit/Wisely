@@ -1,6 +1,7 @@
 import transactionModel from "../models/transaction.model.js";
 import { getAccountBalances } from "../services/balance.service.js";
 import { getInsights } from "../services/insight.service.js";
+import { safeAdd, safeSum } from "../utils/money.js";
 
 export const getDashboard = async (req, res) => {
   try {
@@ -39,7 +40,8 @@ export const getDashboard = async (req, res) => {
 
     let income = 0;
     let expenses = 0;
-    let totalBalance = 0;
+
+    const totalBalance = safeSum(accounts.map((account) => account.balance));
 
     const breakdown = {
       need: 0,
@@ -50,27 +52,27 @@ export const getDashboard = async (req, res) => {
     const categoryMap = new Map();
     const dailyMap = new Map();
 
-    for (const account of accounts) {
-      totalBalance += account.balance;
-    }
-
     for (const t of transactions) {
+      // Transfers do not affect income or expenses
+      if (t.type === "transfer") {
+        continue;
+      }
+
       if (t.type === "income") {
-        income += t.amount;
+        income = safeAdd(income, t.amount);
       }
 
       if (t.type === "expense") {
-        expenses += t.amount;
+        expenses = safeAdd(expenses, t.amount);
 
-        breakdown[t.classification] += t.amount;
+        breakdown[t.classification] = safeAdd(
+          breakdown[t.classification],
+          t.amount,
+        );
 
         const name = t.category?.name || "Other";
 
-        categoryMap.set(name, (categoryMap.get(name) || 0) + t.amount);
-      }
-
-      if (t.type === "transfer") {
-        continue;
+        categoryMap.set(name, safeAdd(categoryMap.get(name) || 0, t.amount));
       }
 
       const date = new Date(t.date.getTime() + 330 * 60 * 1000)
@@ -88,9 +90,9 @@ export const getDashboard = async (req, res) => {
       const day = dailyMap.get(date);
 
       if (t.type === "income") {
-        day.income += t.amount;
+        day.income = safeAdd(day.income, t.amount);
       } else {
-        day.expenses += t.amount;
+        day.expenses = safeAdd(day.expenses, t.amount);
       }
     }
 
@@ -103,13 +105,8 @@ export const getDashboard = async (req, res) => {
       a.date.localeCompare(b.date),
     );
 
-    const savings = income - expenses;
-
-    if (
-      ![income, expenses, savings, totalBalance].every(Number.isSafeInteger)
-    ) {
-      throw new Error("Financial total exceeds supported limit");
-    }
+    // Monthly surplus
+    const savings = safeAdd(income, -expenses);
 
     const savingsRate =
       income > 0 ? Number(((savings / income) * 100).toFixed(2)) : null;

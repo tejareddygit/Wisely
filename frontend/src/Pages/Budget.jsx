@@ -181,6 +181,10 @@ const Budget = () => {
         0,
       );
 
+      if (!Number.isSafeInteger(allocated)) {
+        throw new Error("Total allocation exceeds safe integer range");
+      }
+
       if (allocated > payload.plannedIncome) {
         throw new Error("Total allocation cannot exceed planned income");
       }
@@ -307,7 +311,9 @@ const Budget = () => {
             </div>
 
             <div className={cardStyle}>
-              <p className="text-sm text-slate-500">Unallocated Income</p>
+              <p className="text-sm text-slate-500">
+                Planned Unallocated Income
+              </p>
 
               <h2
                 className={`text-2xl font-bold mt-2
@@ -474,8 +480,9 @@ const Budget = () => {
               <h2 className="text-xl font-semibold">Planned vs Actual</h2>
 
               <p className="text-sm text-slate-500 mt-1">
-                Compare your allocations with recorded activity. Save changes to
-                persist your plan.
+                Compare your allocations with recorded activity. Dream savings
+                and emergency funds show net contributions after withdrawals.
+                Save changes to persist your plan.
               </p>
             </div>
 
@@ -501,7 +508,14 @@ const Budget = () => {
                     className="flex justify-between
                     items-center gap-3"
                   >
-                    <h3 className="font-medium">{item.name}</h3>
+                    <h3 className="font-medium">
+                      {item.name}
+                      {(item.key === "dream" || item.key === "emergency") && (
+                        <span className="block text-xs text-slate-500 font-normal">
+                          Net contributions
+                        </span>
+                      )}
+                    </h3>
 
                     <span
                       className={`text-sm
@@ -546,6 +560,29 @@ const Budget = () => {
                 </div>
               );
             })}
+
+            {actual.dreamSpending !== undefined && (
+              <div
+                className="bg-violet-50 dark:bg-violet-950
+                border border-violet-200 dark:border-violet-800
+                rounded-xl p-4 space-y-2"
+              >
+                <div className="flex items-center gap-2">
+                  <Target
+                    size={22}
+                    className="text-violet-600 dark:text-violet-300"
+                  />
+                  <h3 className="font-medium">Actual Dream Purchases</h3>
+                </div>
+                <p className="text-2xl font-bold text-violet-700 dark:text-violet-300">
+                  {formatCurrency(actual.dreamSpending)}
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Dream-related expenses for this month, tracked separately from
+                  net dream savings contributions to avoid double counting.
+                </p>
+              </div>
+            )}
           </div>
         </>
       )}
