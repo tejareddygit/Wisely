@@ -173,3 +173,17 @@ Code0 was used as a review and problem-identification tool. I reviewed the recom
 - Ordinary account overdrafts are permitted by the current implementation.
 - Investment learning calculators are educational and do not execute or track actual investments.
 - Production cookie authentication and deployment behaviour require final verification.
+
+### Production Deployment and Verification
+
+The application was successfully deployed on Render as a single web service serving both the React frontend and Express backend, with MongoDB Atlas providing persistent database storage.
+
+Same-origin deployment was selected to simplify cookie-based authentication and avoid cross-site cookie restrictions.
+
+All 13 production verification checks passed, including authentication, transaction management, financial dashboards, savings goals, budget planning, investment calculators, theme switching and session persistence.
+
+**Live application:** https://wisely-9lib.onrender.com
+
+**Repository:** https://github.com/tejareddygit/Wisely
+
+The application uses Render's free hosting instance, which may introduce startup delays after periods of inactivity. Concurrent transaction protection remains a known limitation for future development.
