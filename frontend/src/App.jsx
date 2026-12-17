@@ -15,12 +15,12 @@ import Settings from "./Pages/Settings";
 import ProtectedRoute from "./Components/ProtectedRoute";
 import DashboardLayout from "./Layout/DashBoardLayout";
 
-const Placeholder = ({ title }) => (
-  <div>
-    <h1 className="text-2xl font-bold">{title}</h1>
-    <p className="text-slate-500 mt-2">This page is under development.</p>
-  </div>
-);
+// const Placeholder = ({ title }) => (
+//   <div>
+//     <h1 className="text-2xl font-bold">{title}</h1>
+//     <p className="text-slate-500 mt-2">This page is under development.</p>
+//   </div>
+// );
 
 function App() {
   return (
