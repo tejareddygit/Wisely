@@ -6,6 +6,11 @@ import Dashboard from "./Pages/DashBoard";
 import Transactions from "./Pages/Transaction";
 import NewTransaction from "./Pages/NewTransaction";
 import Accounts from "./Pages/Accounts";
+import DreamGoals from "./Pages/DreamGoals";
+import EmergencyFund from "./Pages/EmergencyFund";
+import Budget from "./Pages/Budget";
+import Investment from "./Pages/Investment";
+import Settings from "./Pages/Settings";
 
 import ProtectedRoute from "./Components/ProtectedRoute";
 import DashboardLayout from "./Layout/DashBoardLayout";
@@ -38,27 +43,14 @@ function App() {
 
           <Route path="/accounts" element={<Accounts />} />
 
-          <Route
-            path="/dream-goals"
-            element={<Placeholder title="Dream Goals" />}
-          />
+          <Route path="/dream-goals" element={<DreamGoals />} />
 
-          <Route
-            path="/emergency-fund"
-            element={<Placeholder title="Emergency Fund" />}
-          />
+          <Route path="/emergency-fund" element={<EmergencyFund />} />
 
-          <Route
-            path="/budget"
-            element={<Placeholder title="Monthly Budget" />}
-          />
+          <Route path="/budget" element={<Budget />} />
 
-          <Route
-            path="/investments"
-            element={<Placeholder title="Investment Learning" />}
-          />
-
-          <Route path="/settings" element={<Placeholder title="Settings" />} />
+          <Route path="/investments" element={<Investment />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
 
